@@ -1,0 +1,865 @@
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>DisTokenizer | By @iamdroppy</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootswatch@4.5.2/dist/cosmo/bootstrap.min.css" />
+    <script src="https://code.jquery.com/jquery-3.7.1.slim.min.js" crossorigin="anonymous"></script>
+
+    <style>
+      :root{
+        --bg: #0f1218;
+        --card: #151a22;
+        --muted: #9aa4b2;
+        --ring: rgba(255,255,255,.08);
+
+        --max-app-width: 70vw;
+        --max-app-width-mobile: 70vw;
+        --max-toast-width-desktop: 25vw;
+        --max-toast-width-mobile: 100%;
+      }
+      html, body {
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background:
+          radial-gradient(1200px 800px at -10% -10%, rgba(78, 95, 255, 0.08), transparent 60%),
+          radial-gradient(900px 700px at 110% 10%, rgba(255, 86, 160, 0.08), transparent 60%),
+          var(--bg);
+        background-repeat: no-repeat;
+        background-attachment: fixed;
+        color: #e7ecf3;
+      }
+      #app {
+        max-width: var(--max-app-width);
+        width: var(--max-app-width);
+      }
+      @media (max-width: 600px) {
+        #app {
+          max-width: var(--max-app-width-mobile);
+          width: var(--max-app-width-mobile);
+        }
+      }
+      .glass {
+        background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.03));
+        border: 1px solid var(--ring);
+        box-shadow:
+          0 10px 30px rgba(0,0,0,.35),
+          inset 0 1px 0 rgba(255,255,255,.05);
+        backdrop-filter: blur(8px);
+        border-radius: 16px;
+      }
+      .app-header h1 {
+        letter-spacing: .5px;
+        margin-bottom: .25rem;
+      }
+      .app-header p {
+        color: var(--muted);
+        margin-bottom: 1.25rem;
+      }
+      .controls .btn {
+        border-radius: 10px;
+        box-shadow: 0 6px 14px rgba(0,0,0,.18);
+      }
+      .controls .btn:active {
+        transform: translateY(1px) scale(.99);
+      }
+      .panel {
+        padding: 1rem;
+        border-radius: 12px;
+        background: rgba(255,255,255,.02);
+        border: 1px dashed rgba(255,255,255,.08);
+      }
+      .panel-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: .5rem;
+      }
+      .panel-title {
+        margin: 0;
+        font-size: 1rem;
+        color: #cdd6e3;
+      }
+      .panel-count {
+        font-size: .85rem;
+        color: var(--muted);
+      }
+      .panel-body {
+        display: flex;
+        flex-wrap: wrap;
+        gap: .5rem;
+        max-height: 320px;
+        overflow: auto;
+        padding: .25rem;
+      }
+
+      /* Token badge */
+      .token-badge {
+        --h: 210;
+        --s: 85%;
+        --l: 62%;
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        gap: .5rem;
+        padding: .4rem .65rem;
+        border-radius: 999px;
+        cursor: pointer;
+        user-select: none;
+        white-space: nowrap;
+
+        background:
+          linear-gradient(135deg,
+            hsl(var(--h) var(--s) var(--l) / .18),
+            hsl(calc(var(--h) + 12) var(--s) calc(var(--l) - 6%) / .28));
+        border: 1px solid hsl(var(--h) var(--s) calc(var(--l) - 10%) / .45);
+        box-shadow:
+          0 2px 8px hsl(var(--h) var(--s) var(--l) / .18),
+          inset 0 1px 0 rgba(255,255,255,.06);
+        color: white;
+        transition: transform .08s ease, box-shadow .15s ease, background .2s ease;
+      }
+      button {
+        border-radius: 0px !important;
+      }
+      .token-badge:hover {
+        transform: translateY(-1px);
+        box-shadow:
+          0 6px 18px hsl(var(--h) var(--s) var(--l) / .28),
+          inset 0 1px 0 rgba(255,255,255,.1);
+      }
+      .token-badge .chip {
+        font-size: .72rem;
+        padding: .15rem .45rem;
+        border-radius: 999px;
+        background: rgba(255,255,255,.5);
+        color: wheat;
+        font-weight: 600;
+        letter-spacing: .25px;
+      }
+      .token-badge .label {
+        font-weight: 600;
+        letter-spacing: .2px;
+        font-size: .9rem;
+        color: white;
+      }
+      .token-badge .code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+        font-size: .75rem;
+        color: white;
+        opacity: .9;
+      }
+
+      /* Smaller badges when used for single letters */
+      .token-badge.letter {
+        padding: .18rem .4rem;
+        font-size: .85rem;
+      }
+      .token-badge.letter .label { font-size: .82rem; }
+
+      /* Tiny toast */
+      .toast-copy {
+        position: fixed;
+        right: 16px;
+        bottom: 16px;
+        padding: .6rem .8rem;
+        border-radius: 10px;
+        background: rgba(15, 18, 24, .9);
+        color: #e7ecf3;
+        border: 1px solid rgba(255,255,255,.08);
+        box-shadow: 0 8px 24px rgba(0,0,0,.35);
+        opacity: 0;
+        transform: translateX(100%) translateY(0);
+        transition: opacity .18s ease, transform .18s ease;
+        z-index: 9999;
+        pointer-events: none;
+        max-width: var(--max-toast-width-desktop);
+        word-wrap: break-word;
+        overflow-wrap: break-word;
+        white-space: normal;
+      }
+      @media (max-width: 600px) {
+        .toast-copy {
+          max-width: var(--max-toast-width-mobile);
+        }
+      }
+      .toast-copy.show {
+        opacity: 1;
+        transform: translateX(0) translateY(0);
+      }
+
+      .role-chip {
+        font-size: .75rem;
+        padding: .15rem .5rem;
+        border-radius: 999px;
+        border: 1px solid rgba(255,255,255,.12);
+        color: #e7ecf3;
+        background: rgba(255,255,255,.04);
+        margin-right: .5rem;
+      }
+      .role-system { border-color: #5bc0de66; background: #5bc0de22; }
+      .role-developer { border-color: #f0ad4e66; background: #f0ad4e22; }
+      .role-user { border-color: #5cb85c66; background: #5cb85c22; }
+      .role-assistant { border-color: #d9534f66; background: #d9534f22; }
+
+      .subtle {
+        color: var(--muted);
+        font-size: .85rem;
+      }
+
+      .loading {
+        opacity: .7;
+        pointer-events: none;
+      }
+
+      /* Beautiful toggle switch */
+      .toggle-container {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        justify-content: center;
+      }
+
+      .toggle-switch {
+        position: relative;
+        width: 52px;
+        height: 28px;
+        background: rgba(255, 255, 255, 0.1);
+        border: 1px solid rgba(255, 255, 255, 0.15);
+        border-radius: 999px;
+        cursor: pointer;
+        transition: background 0.3s ease, border-color 0.3s ease;
+        padding: 2px;
+        box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.2);
+      }
+
+      .toggle-switch:hover {
+        border-color: rgba(255, 255, 255, 0.25);
+        background: rgba(255, 255, 255, 0.12);
+      }
+
+      .toggle-switch.active {
+        background: linear-gradient(135deg, rgba(92, 184, 92, 0.3), rgba(92, 184, 92, 0.15));
+        border-color: rgba(92, 184, 92, 0.4);
+      }
+
+      .toggle-switch .slider {
+        position: absolute;
+        top: 2px;
+        left: 2px;
+        width: 24px;
+        height: 24px;
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.7));
+        border-radius: 999px;
+        transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.9rem;
+      }
+
+      .toggle-switch.active .slider {
+        transform: translateX(24px);
+        background: linear-gradient(180deg, #5cb85c, #4cae4c);
+        color: white;
+      }
+
+      .toggle-label {
+        font-size: 0.9rem;
+        color: #cdd6e3;
+        user-select: none;
+        font-weight: 500;
+      }
+
+      /* Prevents text selection on element and all children */
+      .no-select {
+        user-select: none;
+        -webkit-user-select: none;
+        -moz-user-select: none;
+        -ms-user-select: none;
+      }
+      .no-select-all {
+        user-select: none;
+        -webkit-user-select: none;
+        -moz-user-select: none;
+        -ms-user-select: none;
+      }
+      .no-select-all * {
+        user-select: none;
+        -webkit-user-select: none;
+        -moz-user-select: none;
+        -ms-user-select: none;
+      }
+    </style>
+  </head>
+
+  <body>
+    <div id="app" class="container p-4 glass no-select">
+      <div class="app-header text-center">
+          <p><span class="token-badge" style="--h: 0"><span class="label">Dis</span></span><span class="token-badge" style="--h: 144"><span class="label">Tokenizer</span></span></p>
+        <p class="subtle"><i>Dis</i>Tokenize  a message into individual tokens.</p>
+      </div>
+
+      <div class="mb-3">
+        <div class="input-group" style="display: flex; flex-direction: column; gap: 0.5rem;">
+          <div style="display: flex; align-items: flex-start; gap: 0.5rem;">
+            <textarea id="userInput" class="form-control" placeholder="Type your message here and press Enter…" style="min-height: 38px; resize: none; flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; overflow-y: hidden;"></textarea>
+          </div>
+        </div>
+      </div>
+      
+      <div class="mb-3">
+        <div class="mb-3" style="text-align: center;">
+          <span id="distokenizedCount" class="token-badge" style="--h: 210; margin-right: 0.5rem;"><span class="label">0</span></span> 
+          chars distokenized from 
+          <span id="userInputCountWithoutZwj" class="token-badge" style="--h: 120; margin-right: 0.5rem;"><span class="label">0</span></span> chars (<span id="userInputCount" class="token-badge" style="--h: 155; margin-right: 0.5rem;"><span class="label">0</span> without ZWJ</span>)
+        </div>
+        <div class="mb-3" style="text-align: center;">
+          <div class="toggle-container">
+            <span class="toggle-label">Auto-copy</span>
+            <div class="toggle-switch" id="autoCopyToggle">
+              <div class="slider">✓</div>
+            </div>
+          </div>
+        </div>
+        <div class="input-group" style="display: flex; flex-direction: column; gap: 0.5rem;">
+          <div style="display: flex; align-items: flex-start; gap: 0.5rem;">
+            <div id="distokenized" class="form-control panel-body no-select-all" tabindex="0"
+                 style="min-height:38px; display:flex; flex-wrap:wrap; align-items:center; gap:.35rem; flex: 1;" data-distokenized="">
+            </div>
+            <div id="copy_button" class="input-group-append">
+              <button class="btn btn-secondary" id="copyDistAll" title="Copy all distokenized">Copy</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="mb-3 text-center subtle">
+        By <a href="https://github.com/iamdroppy" target="_blank">@iamdroppy</a>
+      </div>
+    </div>
+
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js" crossorigin="anonymous"></script>
+    <script>
+      // ============================================================================
+      // UTILITY FUNCTIONS (Shared utilities)
+      // ============================================================================
+
+      /**
+       * Generate deterministic hue from seed string for consistent coloring
+       * @param {string} seed - Input text to hash
+       * @returns {number} Hue value (0-360)
+       */
+      function hashToHue(seed) {
+        let hash = 0;
+        for (let i = 0; i < seed.length; i++) {
+          hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+        }
+        return hash % 360;
+      }
+
+      /**
+       * Escape HTML special characters to prevent XSS
+       * @param {string} text - Text to escape
+       * @returns {string} Escaped HTML
+       */
+      function escapeHtml(text) {
+        return String(text)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+      }
+
+      /**
+       * Format number with thousands separator (e.g., 15500 becomes 15.500)
+       * @param {number} num - Number to format
+       * @returns {string} Formatted number
+       */
+      function formatNumberWithSeparator(num) {
+        return String(num).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+      }
+
+      // ============================================================================
+      // DOMAIN: CLIPBOARD SERVICE (Single Responsibility)
+      // ============================================================================
+
+      const ClipboardService = {
+        /**
+         * Copy text to clipboard with modern API and fallback support
+         * @param {string} text - Text to copy
+         * @returns {Promise} Copy operation promise
+         */
+        copy(text) {
+          if (navigator.clipboard?.writeText) {
+            return navigator.clipboard.writeText(text);
+          }
+          
+          // Fallback for older browsers
+          return new Promise((resolve, reject) => {
+            try {
+              const $textarea = $('<textarea>').val(text);
+              $('body').append($textarea);
+              $textarea[0].select();
+              document.execCommand('copy');
+              $textarea.remove();
+              resolve();
+            } catch (error) {
+              reject(error);
+            }
+          });
+        }
+      };
+
+      const StringService = {
+        isNullOrWhiteSpace(text) {
+          if (text == null || text.trim() == '') return true;
+          return false;
+        }
+      }
+
+      // ============================================================================
+      // DOMAIN: TOAST SERVICE (Single Responsibility: Toast management)
+      // ============================================================================
+
+      const ToastService = {
+        toastQueue: [],
+        defaultDuration: 1200,
+        gap: 8, // Gap between toasts in px
+
+        /**
+         * Display a toast notification
+         * Supports multiple concurrent toasts with auto-dismiss
+         * @param {string} message - Message to display
+         * @param {number} duration - Duration in ms (default: 1200)
+         * @returns {number} Toast ID for later reference
+         */
+        show(message, duration = this.defaultDuration) {
+          if (StringService.isNullOrWhiteSpace(message)) return;
+          const toastId = Date.now() + Math.random();
+          
+          // Create toast element
+          const $toast = $('<div>')
+            .addClass('toast-copy show')
+            .text(message)
+            .attr('data-toast-id', toastId);
+
+          $('body').append($toast);
+          
+          // Store toast info before positioning (need to measure height)
+          this.toastQueue.push({ id: toastId, element: $toast, timeout: null });
+
+          // Wait for next frame to allow rendering, then measure and position
+          requestAnimationFrame(() => {
+            this.adjustPositions();
+          });
+
+          // Auto-dismiss
+          const timeout = setTimeout(() => this.dismiss(toastId), duration);
+          const queueItem = this.toastQueue.find(t => t.id === toastId);
+          if (queueItem) queueItem.timeout = timeout;
+
+          return toastId;
+        },
+
+        /**
+         * Check if a toast with the given ID is currently open
+         * @param {number} toastId - ID of toast to check
+         * @returns {boolean} True if toast is open, false otherwise
+         */
+        is_opened(toastId) {
+          const toastItem = this.toastQueue.find(t => t.id === toastId);
+          if (!toastItem) return false;
+          
+          // Check if the element still exists in the DOM and has the 'show' class
+          return toastItem.element.hasClass('show') && toastItem.element.closest('body').length > 0;
+        },
+
+        /**
+         * Check if any toasts are currently open
+         * @returns {boolean} True if any toasts are open, false otherwise
+         */
+        is_any_opened() {
+          return this.toastQueue.length > 0;
+        },
+
+        /**
+         * Dismiss a specific toast
+         * @param {number} toastId - ID of toast to dismiss
+         */
+        dismiss(toastId) {
+          const index = this.toastQueue.findIndex(t => t.id === toastId);
+          if (index === -1) return;
+
+          const toastItem = this.toastQueue[index];
+          if (toastItem.timeout) clearTimeout(toastItem.timeout);
+          
+          toastItem.element.removeClass('show');
+          setTimeout(() => {
+            toastItem.element.remove();
+            this.toastQueue.splice(index, 1);
+            this.adjustPositions();
+          }, 300);
+        },
+
+        /**
+         * Calculate total height of all toasts below a specific index
+         * @param {number} upToIndex - Index to calculate up to (exclusive)
+         * @returns {number} Total height in px
+         */
+        calculateStackHeightBelow(upToIndex) {
+          let totalHeight = 0;
+          for (let i = 0; i < upToIndex; i++) {
+            const toastElement = this.toastQueue[i].element[0];
+            if (toastElement && toastElement.parentElement) {
+              totalHeight += toastElement.offsetHeight + this.gap;
+            }
+          }
+          return totalHeight;
+        },
+
+        /**
+         * Adjust positions of all toasts to stack properly based on their actual heights
+         */
+        adjustPositions() {
+          this.toastQueue.forEach((toast, index) => {
+            const stackHeight = this.calculateStackHeightBelow(index);
+            const bottomPosition = 16 + stackHeight;
+            toast.element.css({
+              'position': 'fixed',
+              'right': '16px',
+              'bottom': `${bottomPosition}px`
+            });
+          });
+        },
+
+        /**
+         * Clear all toasts
+         */
+        clearAll() {
+          this.toastQueue.forEach(toast => {
+            clearTimeout(toast.timeout);
+            toast.element.removeClass('show');
+            setTimeout(() => toast.element.remove(), 300);
+          });
+          this.toastQueue = [];
+        }
+      };
+
+      // ============================================================================
+      // DOMAIN: UI SERVICE (Single Responsibility: UI state management)
+      // ============================================================================
+
+      const UiService = {
+        /**
+         * Set loading state of controls
+         * @param {boolean} isLoading - Loading state
+         */
+        setLoading(isLoading) {
+          const $controls = $('.controls');
+          isLoading ? $controls.addClass('loading') : $controls.removeClass('loading');
+          $('.controls .btn').prop('disabled', isLoading);
+        }
+      };
+
+      // ============================================================================
+      // DOMAIN: TOKEN SERVICE (Single Responsibility: Token rendering)
+      // ============================================================================
+
+      const TokenService = {
+        getZwj() { return '‍'; },
+        /**
+         * Create a letter token badge element
+         * @param {string} letter - Character to badge
+         * @param {number} index - Position in text
+         * @param {string} displayLabel - Display label (e.g., '·' for space)
+         * @returns {string} HTML string for badge
+         */
+        createBadge(letter, index, displayLabel) {
+          const codePoint = letter.codePointAt(0) || 0;
+          const tokenId = `${codePoint}:${index}`;
+          const hue = "--h:" + hashToHue(tokenId + ':' + letter);
+          const textAttr = String(letter).replace(/"/g, '&quot;');
+          const tokenAttr = String(tokenId).replace(/"/g, '&quot;');
+          var hueOverride = null;
+          switch (letter) {
+            case ' ':
+              displayLabel = '·';
+              hueOverride = "--s: 20%; --l: 80%;";
+              break;
+            case '\r':
+              displayLabel = '␍';
+              break;
+            case '\n':
+              displayLabel = '↵';
+              break;
+            case '\t':
+              displayLabel = '→';
+              break;
+            case this.getZwj():
+              displayLabel = 'Ж';
+              hueOverride = "--s: 100%; --l: 0%;";
+              break;
+          }
+          return `
+            <span class="token-badge letter no-select" style="${hueOverride ?? hue}; overflow-y: hidden;" data-text="${textAttr}" data-token="${tokenAttr}">
+              <span class="label" style='color: black; overflow-y: hidden;'>${escapeHtml(displayLabel ?? letter)}</span>
+            </span>`;
+        },
+
+        /**
+         * Render text as individual character badges
+         * @param {string} text - Text to tokenize
+         * @param {jQuery} $container - Container element
+         */
+        renderTokens(text, $container) {
+          $container.empty();
+          Array.from(text).forEach((char, index) => {
+            const displayLabel = char === ' ' ? '·' : char;
+            $container.append(this.createBadge(char, index, displayLabel));
+          });
+
+        },
+
+        /**
+         * Join characters with zero-width joiner for distokenization
+         * @param {string} text - Text to distokenize
+         * @returns {string} Distokenized string
+         */
+        distokenize(text) {
+          return Array.from(text).join(this.getZwj());
+        }
+      };
+
+      // ============================================================================
+      // EVENT HANDLERS (DRY: Unified handlers for all badges)
+      // ============================================================================
+
+      /**
+       * Unified badge click handler - works for all badge instances
+       * Click: copy text | Shift+Click: copy token ID
+       */
+      $(document).on('click', '.token-badge', function(event) {
+        const $badge = $(this);
+        const contentType = event.shiftKey ? 'token' : 'text';
+        const content = $badge.data(contentType);
+        
+        if (StringService.isNullOrWhiteSpace(content)) return;
+        ClipboardService.copy(content)
+          .then(() => {
+            const message = contentType === 'token'
+              ? `Copied id: ${content}`
+              : `Copied text: ${content}`;
+            ToastService.show(message);
+          })
+          .catch(() => {
+            ToastService.show('Copy failed');
+          });
+      });
+
+      // ============================================================================
+      // ORCHESTRATION: Main application flow
+      // ============================================================================
+
+      /**
+       * Handle message submission and tokenization
+       * @param {string} role - Message role (for future use)
+       */
+      async function handleMessageSubmit(role) {
+        const $input = $('#userInput');
+        const text = $input.val().trim();
+        
+        if (!text) return;
+
+        
+        try {
+          // Render tokens immediately
+          TokenService.renderTokens(text, $distEl);
+          $distEl.data('distokenized', TokenService.distokenize(text));
+          
+          // Clear input
+          $input.val('').focus();
+        } catch (error) {
+          console.error('Token rendering failed:', error);
+          ToastService.show('Tokenization failed');
+        }
+      }
+
+      // ============================================================================
+      // INITIALIZATION: Dynamic height adjustment
+      // ============================================================================
+
+      /**
+       * Update character counts for user input and distokenized content
+       */
+      function updateCounts() {
+        const $userInput = $('#userInput');
+        const $distEl = $('#distokenized');
+        const $distTokenizedCount = $('#distokenizedCount .label');
+        const $userInputCount = $('#userInputCount .label');
+        const $userInputCountWithoutZwj = $('#userInputCountWithoutZwj .label');
+
+        const userInputLengthWithoutZwj = $userInput.val().length;
+        const userInputLength = $userInput.val().replace(new RegExp(TokenService.getZwj(), 'g'), '').length;
+        const distokenizedText = $distEl.data('distokenized') || '';
+        const distokenizedLength = distokenizedText.length;
+
+        $distTokenizedCount.text(formatNumberWithSeparator(distokenizedLength));
+        $userInputCount.text(formatNumberWithSeparator(userInputLength));
+        $userInputCountWithoutZwj.text(formatNumberWithSeparator(userInputLengthWithoutZwj));
+      }
+
+      // ============================================================================
+      // INITIALIZATION: Dynamic height adjustment
+      // ============================================================================
+
+      (function initHeightManagement() {
+        const $input = $('#userInput');
+        const $distEl = $('#distokenized');
+        const $copyButtonEl = $('#copy_button');
+        const $sendButtonEl = $('#sendSystemButton');
+        const $autoCopyToggle = $('#autoCopyToggle');
+        
+        // Auto-copy state
+        let autoCopyEnabled = false;
+        
+        if (!$input.length || !$distEl.length) return;
+
+        /**
+         * Adjust textarea height based on content
+         */
+        const adjustTextareaHeight = () => {
+          $input.css('height', 'auto');
+          const scrollHeight = $input[0].scrollHeight;
+          $input.css('height', scrollHeight + 'px');
+          
+          // Sync button height with textarea
+          if ($sendButtonEl.length) $sendButtonEl.css('height', scrollHeight + 'px');
+        };
+
+        /**
+         * Synchronize height of copy button with distokenized content
+         */
+        const syncDistTokenHeight = () => {
+          const maxHeight = 320; // Maximum height in px before scrolling
+          $distEl.css('height', 'auto');
+          const scrollHeight = $distEl[0].scrollHeight;
+          const constrainedHeight = Math.min(scrollHeight, maxHeight);
+          
+          $distEl.css({
+            'height': constrainedHeight + 'px',
+            'overflow-y': scrollHeight > maxHeight ? 'auto' : 'hidden'
+          });
+
+          if ($copyButtonEl.length) $copyButtonEl.css('height', constrainedHeight + 'px');
+        };
+
+        /**
+         * Update tokens and distokenized data
+         */
+        const updateTokens = () => {
+          const text = $input.val() || '';
+          TokenService.renderTokens(text, $distEl);
+          const distokenized = TokenService.distokenize(text);
+          $distEl.data('distokenized', distokenized);
+          
+          // Update counts
+          updateCounts();
+          
+          setTimeout(syncDistTokenHeight, 0);
+          
+          // Only auto-copy if enabled and text is not empty
+          if (autoCopyEnabled && !StringService.isNullOrWhiteSpace(distokenized)) {
+            
+            ClipboardService.copy(distokenized)
+                .then(() => {
+                  if (ToastService.is_any_opened()) return; // Skip toast if any toast is open on auto-copy
+                  ToastService.show(`Copied distokenized with ${distokenized.length} characters (from input of ${text.length} chars)`);
+                })
+                .catch((e) => ToastService.show(`Copy failed: ${e.message}`));
+          }
+        };
+
+        // Toggle auto-copy
+        $autoCopyToggle.on('click', () => {
+          autoCopyEnabled = !autoCopyEnabled;
+          $autoCopyToggle.toggleClass('active');
+          const status = autoCopyEnabled ? 'enabled' : 'disabled';
+          ToastService.show(`Auto-copy ${status}`);
+        });
+
+        // Initial render
+        adjustTextareaHeight();
+        updateTokens();
+        
+        // Listen for input changes - adjust both textarea and tokens
+        $input.on('input keyup paste', () => {
+          adjustTextareaHeight();
+          updateTokens();
+        });
+
+        // Watch for dynamic badge mutations in distokenized
+        const observer = new MutationObserver(syncDistTokenHeight);
+        observer.observe($distEl[0], { childList: true, subtree: true });
+      })();
+
+      // ============================================================================
+      // INITIALIZATION: Copy-all button
+      // ============================================================================
+
+      (function initCopyAll() {
+        const $btn = $('#copyDistAll');
+        const $distEl = $('#distokenized');
+        
+        if (!$btn.length || !$distEl.length) return;
+
+        $btn.on('click', () => {
+          const text = $distEl.data('distokenized') ?? '';
+          if (text == '' || text == null) {
+            return;
+          }
+          ClipboardService.copy(text)
+            .then(() => ToastService.show(`Copied distokenized with ${text.length} characters`))
+            .catch((e) => ToastService.show(`Copy failed: ${e.message}`));
+        });
+      })();
+
+      // ============================================================================
+      // INITIALIZATION: Utilities
+      // ============================================================================
+      const Time = {
+        milliseconds(milliseconds) {
+          return milliseconds;
+        },
+        seconds(seconds) {
+          return seconds * 1000;
+        },
+        hours(hours) {
+          return hours * 3600 * 1000;
+        },
+        days(days) {
+          return days * 24 * Time.hours(1) * 1000;
+        }
+      };
+
+      // ============================================================================
+      // INITIALIZATION: Button event handlers
+      // ============================================================================
+
+      $(document).ready(function() {
+        // Distokenize button
+        $('#sendSystemButton').on('click', () => handleMessageSubmit('system'));
+        ToastService.show("Welcome to DisTokenizer v1", Time.seconds(3))
+        $('#userInput').on('keydown', (event) => {
+          if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+            event.preventDefault();
+            handleMessageSubmit('user');
+          }
+        });
+      });
+    </script>
+  </body>
+</html>
